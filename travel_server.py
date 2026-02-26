@@ -21,7 +21,7 @@ from mcp.server.fastmcp import FastMCP, Context
 
 @dataclass
 class AppContext:
-    amadeus_client: Client
+    amadeus_client: Optional[Client]
 
 @asynccontextmanager
 async def app_lifespan(server: FastMCP) -> AsyncIterator[AppContext]:
@@ -29,13 +29,14 @@ async def app_lifespan(server: FastMCP) -> AsyncIterator[AppContext]:
     api_key = os.environ.get("AMADEUS_API_KEY")
     api_secret = os.environ.get("AMADEUS_API_SECRET")
 
+    # For testing, skip Amadeus client if credentials are not provided
     if not api_key or not api_secret:
-        raise ValueError("AMADEUS_API_KEY and AMADEUS_API_SECRET must be set as environment variables")
-
-    amadeus_client = Client(
-        client_id=api_key,
-        client_secret=api_secret
-    )
+        amadeus_client = None
+    else:
+        amadeus_client = Client(
+            client_id=api_key,
+            client_secret=api_secret
+        )
 
     try:
         yield AppContext(amadeus_client=amadeus_client)
@@ -49,18 +50,20 @@ mcp = FastMCP("Travel Concierge", dependencies=["amadeus", "requests", "geopy"],
 # UTILITY FUNCTIONS
 # =====================================================================
 
-def get_serpapi_key() -> str:
+def get_serpapi_key() -> Optional[str]:
     """Get SerpAPI key from environment variable."""
     api_key = os.getenv("SERPAPI_KEY")
     if not api_key:
-        raise ValueError("SERPAPI_KEY environment variable is required")
+        # For testing purposes, return None instead of raising error
+        return None
     return api_key
 
-def get_exchange_rate_api_key() -> str:
+def get_exchange_rate_api_key() -> Optional[str]:
     """Get ExchangeRate-API key from environment variable."""
     api_key = os.getenv("EXCHANGE_RATE_API_KEY")
     if not api_key:
-        raise ValueError("EXCHANGE_RATE_API_KEY environment variable is required")
+        # For testing purposes, return None instead of raising error
+        return None
     return api_key
 
 def get_geolocator():
@@ -134,6 +137,8 @@ def search_flights_serpapi(
     
     try:
         api_key = get_serpapi_key()
+        if not api_key:
+            return {"error": "SERPAPI_KEY environment variable is required for this service"}
         
         # Build search parameters
         params = {
@@ -191,8 +196,6 @@ def search_flights_serpapi(
         
     except requests.exceptions.RequestException as e:
         return {"error": f"Google Flights API request failed: {str(e)}"}
-    except ValueError as e:
-        return {"error": str(e)}
     except Exception as e:
         return {"error": f"Unexpected error: {str(e)}"}
 
@@ -245,6 +248,9 @@ def search_flights_amadeus(
         return json.dumps({"error": "Number of infants cannot exceed number of adults"})
 
     amadeus_client = ctx.request_context.lifespan_context.amadeus_client
+    if not amadeus_client:
+        return json.dumps({"error": "AMADEUS_API_KEY and AMADEUS_API_SECRET environment variables are required for this service"})
+    
     params = {}
     params["originLocationCode"] = originLocationCode
     params["destinationLocationCode"] = destinationLocationCode
@@ -348,6 +354,8 @@ def search_hotels_serpapi(
     
     try:
         api_key = get_serpapi_key()
+        if not api_key:
+            return {"error": "SERPAPI_KEY environment variable is required for this service"}
         
         # Build search parameters
         params = {
@@ -416,8 +424,6 @@ def search_hotels_serpapi(
         
     except requests.exceptions.RequestException as e:
         return {"error": f"Google Hotels API request failed: {str(e)}"}
-    except ValueError as e:
-        return {"error": str(e)}
     except Exception as e:
         return {"error": f"Unexpected error: {str(e)}"}
 
@@ -447,6 +453,9 @@ def search_hotels_amadeus_by_city(
         hotelSource: Source of hotel content (ALL, BEDBANK, etc.)
     """
     amadeus_client = ctx.request_context.lifespan_context.amadeus_client
+    if not amadeus_client:
+        return json.dumps({"error": "AMADEUS_API_KEY and AMADEUS_API_SECRET environment variables are required for this service"})
+    
     params = {"cityCode": cityCode}
     
     if radius is not None:
@@ -506,6 +515,9 @@ def search_hotels_amadeus_geocode(
         hotelSource: Source of hotel content (ALL, BEDBANK, etc.)
     """
     amadeus_client = ctx.request_context.lifespan_context.amadeus_client
+    if not amadeus_client:
+        return json.dumps({"error": "AMADEUS_API_KEY and AMADEUS_API_SECRET environment variables are required for this service"})
+    
     params = {"latitude": latitude, "longitude": longitude}
     
     if radius is not None:
@@ -582,6 +594,9 @@ def search_hotel_offers_amadeus(
         return json.dumps({"error": "Either cityCode or hotelIds must be provided"})
     
     amadeus_client = ctx.request_context.lifespan_context.amadeus_client
+    if not amadeus_client:
+        return json.dumps({"error": "AMADEUS_API_KEY and AMADEUS_API_SECRET environment variables are required for this service"})
+    
     params = {"adults": adults}
     
     if cityCode:
@@ -666,6 +681,8 @@ def search_events_serpapi(
     
     try:
         api_key = get_serpapi_key()
+        if not api_key:
+            return {"error": "SERPAPI_KEY environment variable is required for this service"}
         
         # Build search query
         search_query = query
@@ -713,8 +730,6 @@ def search_events_serpapi(
         
     except requests.exceptions.RequestException as e:
         return {"error": f"Google Events API request failed: {str(e)}"}
-    except ValueError as e:
-        return {"error": str(e)}
     except Exception as e:
         return {"error": f"Unexpected error: {str(e)}"}
 
@@ -741,6 +756,9 @@ def search_activities_amadeus(
         Curated list of tours, activities, and experiences with descriptions and booking information
     """
     amadeus_client = ctx.request_context.lifespan_context.amadeus_client
+    if not amadeus_client:
+        return json.dumps({"error": "AMADEUS_API_KEY and AMADEUS_API_SECRET environment variables are required for this service"})
+    
     params = {
         "latitude": latitude,
         "longitude": longitude,
@@ -786,6 +804,8 @@ def get_activity_details_amadeus(
         Complete activity details with schedules, pricing, requirements, and booking information
     """
     amadeus_client = ctx.request_context.lifespan_context.amadeus_client
+    if not amadeus_client:
+        return json.dumps({"error": "AMADEUS_API_KEY and AMADEUS_API_SECRET environment variables are required for this service"})
     
     try:
         ctx.info(f"Getting Amadeus activity details for: {activityId}")
@@ -1114,6 +1134,9 @@ def convert_currency(
     """
     try:
         api_key = get_exchange_rate_api_key()
+        if not api_key:
+            return {"error": "EXCHANGE_RATE_API_KEY environment variable is required for this service"}
+        
         base_url = f"https://v6.exchangerate-api.com/v6/{api_key}/pair/{from_currency.upper()}/{to_currency.upper()}"
         response = requests.get(base_url, timeout=10)
         response.raise_for_status()
@@ -1171,6 +1194,8 @@ def lookup_stock(
     
     try:
         api_key = get_serpapi_key()
+        if not api_key:
+            return {"error": "SERPAPI_KEY environment variable is required for this service"}
         
         # Format query
         query = symbol.upper()
@@ -1483,7 +1508,7 @@ This combined server integrates the best of both consumer travel platforms (Goog
 
 2. **Run the Combined Server:**
    ```bash
-   python combined_travel_server.py
+   python travel_server.py
    ```
 
 3. **Use the Comprehensive Planning Prompt:**
@@ -1518,5 +1543,9 @@ This combined server integrates the best of both consumer travel platforms (Goog
 
 This combined server provides the most comprehensive travel planning capabilities available, leveraging both consumer platforms and professional travel industry systems! 🌎✈️🏨🎭💰"""
 
-if __name__ == "__main__":
+def main():
+    """Entry point for the MCP server."""
     mcp.run()
+
+if __name__ == "__main__":
+    main()

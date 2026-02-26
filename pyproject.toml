@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "unified-travel-concierge"
+name = "iflow-mcp_abhinavmathur-atlan-mcp-travel-assistant"
 version = "1.0.0"
 description = "Unified MCP server providing comprehensive travel planning services"
 authors = [
@@ -31,6 +31,9 @@ dependencies = [
     "amadeus>=12.0.0",
 ]
 
+[project.scripts]
+travel_concierge = "travel_server:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
@@ -55,4 +58,4 @@ target-version = ['py38']
 
 [tool.isort]
 profile = "black"
-line_length = 100
+line-length = 100
